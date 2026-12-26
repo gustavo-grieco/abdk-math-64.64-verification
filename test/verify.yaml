@@ -1,4 +1,4 @@
-testMode: assertion
+testMode: verification
 
 seqLen: 1
 workers: 0
@@ -25,12 +25,18 @@ symExecTargets: # keep these sorted
 - prove_div_div_by_zero
 - prove_div_division_identity
 - prove_div_division_num_zero
+- prove_div_maximum_denominator
 - prove_div_maximum_numerator
-- prove_div_maxium_denominator
+- prove_div_negative_divisor
 - prove_div_range
+- prove_div_values
+- prove_exp2_equivalence_pow
+- prove_gavg_operand_order
 - prove_inv_division
 - prove_inv_sign
 - prove_inv_values
+- prove_ln_negative
+- prove_log2_negative
 - prove_mul_commutative
 - prove_mul_identity
 - prove_mul_range
@@ -46,5 +52,3 @@ symExecTargets: # keep these sorted
 - prove_sub_non_commutative
 - prove_sub_range
 - prove_sub_values
-- prove_ln_negative
-- prove_log2_negative

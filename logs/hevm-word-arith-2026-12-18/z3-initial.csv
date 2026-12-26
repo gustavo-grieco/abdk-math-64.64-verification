@@ -1,0 +1,2 @@
+signature,result,recorded paths,successful paths,seconds,peak MiB,wall cap seconds,RSS cap MiB,flags
+prove_inv_identity(int128),memory limit,67,16,0.64,396.5,10,390,--max-buf-size 12 --loop-detection-heuristic StackBased --max-iterations 255 --max-depth 70 --ask-smt-iterations 1 --smt-timeout 5 --solver z3 --num-solvers 1 --no-progress --verb 2 --no-early-abort +RTS -N1 -RTS

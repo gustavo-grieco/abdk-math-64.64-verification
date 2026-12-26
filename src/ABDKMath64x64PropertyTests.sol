@@ -121,21 +121,18 @@ contract CryticABDKMath64x64Properties {
         return (lx + ly - 1 <= -64);
     }
 
-    // Return how many significant bits will remain after multiplying a and b
-    // Uses functions from the library under test!
+    function magnitude(int256 value) private pure returns (uint256) {
+        return uint256(value < 0 ? -value : value);
+    }
+
+    // Subtract 64 for the fixed-point scale and one guard bit from the sum of raw bit indices.
     function significant_bits_after_mult(
         int128 a,
         int128 b
     ) public pure returns (uint256) {
-        int128 x = a >= 0 ? a : -a;
-        int128 y = b >= 0 ? b : -b;
-
-        int128 lx = toInt(log_2(x));
-        int128 ly = toInt(log_2(y));
-        int256 prec = lx + ly - 1;
-
-        if (prec < -64) return 0;
-        else return (64 + uint256(prec));
+        if (a == 0 || b == 0) return 0;
+        uint256 bits = bitIndex(uint128(magnitude(a))) + bitIndex(uint128(magnitude(b)));
+        return bits > 65 ? bits - 65 : 0;
     }
 
     // Return the i most significant bits from |n|. If n has less than i significant bits, return |n|
@@ -955,27 +952,20 @@ contract CryticABDKMath64x64Properties {
     // original number
 
     function msb64x64(int128 x) public pure returns (uint256 msb) {
-        // Work with absolute value
-        uint128 ux = uint128(x >= 0 ? x : -x);
+        return bitIndex(uint128(magnitude(x)) >> 64);
+    }
 
-        // Take only the integer part
-        uint128 intPart = ux >> 64;
-
-        if (intPart == 0) {
-            // x is smaller than 1, conservatively return 0
-            return 0;
+    // The shifts add up to at most 127. Return zero for an empty integer part.
+    function bitIndex(uint128 x) private pure returns (uint256 n) {
+        unchecked {
+            if (x >= 2**64) { x >>= 64; n += 64; }
+            if (x >= 2**32) { x >>= 32; n += 32; }
+            if (x >= 2**16) { x >>= 16; n += 16; }
+            if (x >= 2**8)  { x >>= 8;  n += 8; }
+            if (x >= 2**4)  { x >>= 4;  n += 4; }
+            if (x >= 2**2)  { x >>= 2;  n += 2; }
+            if (x >= 2**1)  {           n += 1; }
         }
-
-        // Compute MSB of integer part
-        if (intPart >= 2**64)  { intPart >>= 64; msb += 64; }
-        if (intPart >= 2**32)  { intPart >>= 32; msb += 32; }
-        if (intPart >= 2**16)  { intPart >>= 16; msb += 16; }
-        if (intPart >= 2**8)   { intPart >>= 8;  msb += 8; }
-        if (intPart >= 2**4)   { intPart >>= 4;  msb += 4; }
-        if (intPart >= 2**2)   { intPart >>= 2;  msb += 2; }
-        if (intPart >= 2**1)   {                 msb += 1; }
-
-        return msb;
     }
 
     function prove_inv_double_inverse(int128 x) public view {
@@ -999,14 +989,17 @@ contract CryticABDKMath64x64Properties {
         assert(inv_x == div_1_x);
     }
 
-    // Test the anticommutativity of the division
-    // x / y == 1 / (y / x)
+    // The exact y/x lies between its truncated value and the next raw unit away from zero.
     function prove_inv_division_noncommutativity(int128 x, int128 y) public view {
         require(x != ZERO_FP && y != ZERO_FP);
 
         int128 x_y = div(x, y);
         int128 y_x = div(y, x);
-        assert(equal_within_tolerance(x_y, inv(y_x), 290 * ONE_TENTH_FP));
+        int128 reciprocal = inv(y_x);
+        int256 next = int256(y_x) + (y_x > 0 ? int256(1) : int256(-1));
+        int256 other = int256(1 << 128) / next;
+        if (y_x > 0) assert(other <= x_y && x_y <= reciprocal);
+        else assert(reciprocal <= x_y && x_y <= other);
     }
 
     // Test the multiplication of inverses
@@ -1027,11 +1020,13 @@ contract CryticABDKMath64x64Properties {
                 REQUIRED_SIGNIFICANT_BITS
         );
 
-        // The maximum loss of precision is given by the formula:
-        // 2 * | log_2(x) - log_2(y) | + 1
-        uint256 loss = 2 * toUInt(abs(log_2(x) - log_2(y))) + 1;
-
-        assert(equal_within_precision(inv_x_y, inv_x_times_inv_y, loss));
+        // In raw units, the product loses less than one unit before inversion.
+        uint256 p = magnitude(x_y);
+        uint256 inverseError = (1 << 128) / (p * (p - 1));
+        // Each reciprocal loses less than one unit before multiplication.
+        uint256 productError = (magnitude(inv_x) + magnitude(inv_y) + 1) >> 64;
+        // Flooring the two bounds and rounding both results costs at most three more units.
+        assert(magnitude(int256(inv_x_y) - inv_x_times_inv_y) <= inverseError + productError + 3);
     }
 
     // Test identity property
@@ -1440,7 +1435,7 @@ contract CryticABDKMath64x64Properties {
         int128 sqrt_x = sqrt(x);
         int128 sqrt_x_squared = mul(sqrt_x, sqrt_x);
 
-        // Allow 10% tolerance for precision loss in sqrt and multiplication
+        // Allow 0.1% tolerance for precision loss in sqrt and multiplication
         assert(equal_within_tolerance(sqrt_x_squared, x, ONE_TENTH_FP));
     }
 
@@ -1455,12 +1450,11 @@ contract CryticABDKMath64x64Properties {
         int128 sqrt_x = sqrt(x);
         int128 sqrt_x_squared = pow(sqrt_x, 2);
 
-        // Allow 10% tolerance for precision loss in sqrt and pow
+        // Allow 0.1% tolerance for precision loss in sqrt and pow
         assert(equal_within_tolerance(sqrt_x_squared, x, ONE_TENTH_FP));
     }
 
     // Test for distributive property respect to the multiplication
-    // sqrt(x) * sqrt(y) == sqrt(x * y)
     // sqrt(x) * sqrt(y) == sqrt(x * y)
     function prove_sqrt_distributive(int128 x, int128 y) public view {
         // Bound inputs to a reasonable positive range
@@ -1472,7 +1466,7 @@ contract CryticABDKMath64x64Properties {
         int128 sqrt_x_sqrt_y = mul(sqrt_x, sqrt_y);
         int128 sqrt_xy = sqrt(mul(x, y));
 
-        // Allow 10% tolerance for precision loss
+        // Allow 0.1% tolerance for precision loss
         assert(equal_within_tolerance(sqrt_x_sqrt_y, sqrt_xy, ONE_TENTH_FP));
     }
 
@@ -1546,11 +1540,9 @@ contract CryticABDKMath64x64Properties {
         // Ensure we have enough significant digits for the result to be meaningful
         require(significant_bits_after_mult(x, y) > REQUIRED_SIGNIFICANT_BITS);
 
-        // The maximum loss of precision is given by the formula:
-        // | log_2(x) + log_2(y) |
-        uint256 loss = toUInt(abs(log_2(x) + log_2(y)));
-
-        assert(equal_within_precision(log2_x_log2_y, log2_xy, loss));
+        // log2(1 + 1/xy) < 2/xy. Allow four more raw units for rounding the logs.
+        uint256 productError = (2 << 64) / uint128(xy);
+        assert(magnitude(int256(log2_x_log2_y) - log2_xy) <= productError + 4);
     }
 
     // Test for logarithm of a power
