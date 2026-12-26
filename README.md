@@ -62,9 +62,9 @@ The [Certora](https://www.certora.com/) results are from earlier runs.
 | `prove_avg_one_value(int128)` | ✅ |  | ✅ |
 | `prove_avg_operand_order(int128,int128)` | ✅ |  | ✅ |
 | `prove_avg_values_in_range(int128,int128)` | ✅ |  | ✅ |
-| `prove_gavg_one_value(int128)` | ✅ | [hevm #1296][pr1296] + weighted divisor bounds (no PR yet) | ⏳ |
+| `prove_gavg_one_value(int128)` | ✅ | [hevm #1296][pr1296] | ⏳ |
 | `prove_gavg_operand_order(int128,int128)` | ✅ |  | ✅ |
-| `prove_gavg_values_in_range(int128,int128)` | ✅ | [hevm #1296][pr1296] + weighted divisor bounds (no PR yet) | ⏳ |
+| `prove_gavg_values_in_range(int128,int128)` | ✅ | [hevm #1296][pr1296] | ⏳ |
 | `prove_pow_zero_exponent(int128)` | ✅ |  | ✅ |
 | `prove_pow_zero_base(uint256)` | ✅ |  | ✅ |
 | `prove_pow_one_exponent(int128)` | ✅ |  | ✅ |
