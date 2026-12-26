@@ -60,7 +60,7 @@ contract RoundingTest {
     }
 
     // p is y times the ideal log rounded down with ABDK's ln(2) coefficient.
-    // Allow full-byte errors on each side. See the derivation in the README.
+    // Allow full-byte errors on each side.
     function test_rounding_ln_interval(int80 p, uint8 carry, uint8 powerLoss, uint8 productLoss) public view {
         if (p > -(1 << 60) && p < 1 << 60) return;
         int128 a = int128(p) + int128(uint128(carry)) - int128(uint128(powerLoss));
